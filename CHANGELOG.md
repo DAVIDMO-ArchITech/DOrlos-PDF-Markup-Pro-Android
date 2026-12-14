@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 (2026-12-13)
+
+### New
+- **Recognize text (OCR)** for scanned PDFs: the app reads the words on picture-only pages and adds them as invisible text, so you can search, select and copy them. The page looks the same as before. Runs on the phone with Tesseract (English); nothing is uploaded. When you open a scan, the app offers to do it.
+- **Convert to Word**: saves the PDF as an editable .docx with headings, paragraphs, lists, tables and pictures, one Word page per PDF page.
+- **Convert to Excel**: saves each page as a sheet in an .xlsx, with table columns split into cells and amounts, currency and percentages stored as real numbers.
+- Converting a scanned PDF offers to run OCR first.
+
+### Improved
+- Flow mode shows tables as tables instead of one cell per line, and no longer mistakes a table for two columns of text.
+- Flow mode reads scanned pages after OCR, with headings and paragraphs.
+
 ## 1.0.0 (2026-12-13)
 
 First release.

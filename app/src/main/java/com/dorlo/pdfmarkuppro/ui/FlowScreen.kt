@@ -137,6 +137,19 @@ fun FlowScreen(doc: PdfDoc, prefs: Prefs, startPage: Int, onExit: (page: Int) ->
                             Text(blk.text, color = col.fg, fontFamily = family, fontSize = size.sp, lineHeight = lh.sp)
                         }
                         is FlowBlock.Picture -> FlowPicture(doc, blk)
+                        is FlowBlock.Table -> Column(Modifier.fillMaxWidth().padding(bottom = (size * 0.8f).dp)) {
+                            // on a phone, columns share the width by how much text they hold
+                            val chars = blk.rows.first().indices.map { ci -> (blk.rows.maxOf { it.getOrNull(ci)?.length ?: 0 }.coerceIn(3, 30) + 2).toFloat() }
+                            val total = chars.sum()
+                            for ((ri, r) in blk.rows.withIndex()) {
+                                if (ri > 0) HorizontalDivider(color = col.dim.copy(alpha = 0.2f))
+                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                    for ((ci, c) in r.withIndex()) Text(c, Modifier.weight(chars[ci] / total).padding(end = 6.dp),
+                                        color = col.fg, fontFamily = family, fontSize = (size * 0.9f).sp, lineHeight = (lh * 0.9f).sp,
+                                        fontWeight = if (ri == 0) FontWeight.SemiBold else FontWeight.Normal)
+                                }
+                            }
+                        }
                     }
                 }
                 item { Spacer(Modifier.navigationBarsPadding().height(40.dp)) }

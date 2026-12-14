@@ -17,6 +17,8 @@ sealed class FlowBlock {
     data class Para(override val page: Int, val text: String, val bold: Boolean, val italic: Boolean, val small: Boolean) : FlowBlock()
     data class Item(override val page: Int, val marker: String, val text: String) : FlowBlock()
     data class Picture(override val page: Int, val rect: VRect) : FlowBlock()
+    /** Lines that sit side by side in two or more rows, with their columns lined up; empty cells are "". */
+    data class Table(override val page: Int, val rows: List<List<String>>, val widths: List<Double>) : FlowBlock()
     data class PageMark(override val page: Int) : FlowBlock()
 }
 
@@ -35,7 +37,7 @@ object Reflow {
         for (p in 0 until n) {
             val g = doc.geom(p)
             val objs = runCatching { doc.getObjects(p) }.getOrDefault(emptyList())
-            var lines = runCatching { doc.getTextLines(p) }.getOrDefault(emptyList())
+            var lines = runCatching { doc.getTextLines(p, ocrFallback = true) }.getOrDefault(emptyList())
             val figs = figures(objs.filter { it.kind == ObjKind.Path || it.kind == ObjKind.Shading }.map { it.bounds }, lines, g.width, g.height)
             // text inside a chart or diagram (axis labels, callouts) stays with the picture
             val inFig = lines.filter { l -> figs.any { f -> f.contains(l.bounds.cx, l.bounds.cy) } }.toSet()
@@ -89,7 +91,31 @@ object Reflow {
                 if (sb.endsWith("-") && sb.length > 1 && sb[sb.length - 2].isLetter() && t.firstOrNull()?.isLowerCase() == true) { sb.setLength(sb.length - 1); sb.append(t) }
                 else sb.append(' ').append(t)
             }
+            // lines side by side on the same row (table cells): runs of such rows become one table
+            val bands = ArrayList<MutableList<TextLine>>()
             for (l in ls) {
+                val last = bands.lastOrNull()
+                if (last != null && last.any { o -> overlapY(o, l) }) last.add(l) else bands.add(mutableListOf(l))
+            }
+            val seq = ArrayList<Any>()
+            var bi = 0
+            while (bi < bands.size) {
+                var bj = bi
+                while (bj < bands.size && bands[bj].size >= 2) bj++
+                if (bj - bi >= 2) { seq.add(bands.subList(bi, bj).map { r -> r.sortedBy { it.bounds.x } }); bi = bj; continue }
+                if (bj == bi) bj = bi + 1
+                for (k in bi until bj) seq.addAll(bands[k].sortedBy { it.bounds.x })
+                bi = bj
+            }
+            for (any in seq) {
+                if (any is List<*>) {
+                    @Suppress("UNCHECKED_CAST") val rows = any as List<List<TextLine>>
+                    while (picsLeft.isNotEmpty() && picsLeft[0].y < rows[0][0].bounds.y) { flush(); out.add(FlowBlock.Picture(p, picsLeft.removeAt(0))) }
+                    flush()
+                    out.add(table(p, rows))
+                    continue
+                }
+                val l = any as TextLine
                 while (picsLeft.isNotEmpty() && picsLeft[0].y < l.bounds.y) { flush(); out.add(FlowBlock.Picture(p, picsLeft.removeAt(0))) }
                 val t = l.text.trim()
                 if (t.isEmpty()) continue
@@ -115,7 +141,7 @@ object Reflow {
                 }
                 val last = paraLine
                 val gap = if (last != null) l.bounds.y - last.bounds.bottom else Double.MAX_VALUE
-                val sameStyle = last != null && abs(last.size - l.size) < 0.8
+                val sameStyle = last != null && abs(last.size - l.size) < max(0.8, l.size * 0.1)
                 val indentNew = last != null && l.bounds.x - last.bounds.x > l.size * 1.2 && last.bounds.right < w * 0.75
                 val shortPrev = last != null && last.bounds.right < (last.bounds.x + (w - last.bounds.x) * 0.6) && last.text.trimEnd().lastOrNull() in listOf('.', ':', '!', '?')
                 val continues = last != null && sameStyle && gap < l.size * 0.9 && gap > -l.size && !indentNew && !shortPrev
@@ -162,6 +188,44 @@ object Reflow {
         return out
     }
 
+    /** Chart and diagram areas on a page, with their labels: Excel leaves these out. */
+    fun figureAreas(doc: PdfDoc, p: Int): List<VRect> = runCatching {
+        val g = doc.geom(p)
+        val objs = doc.getObjects(p)
+        val lines = doc.getTextLines(p, ocrFallback = true)
+        figures(objs.filter { it.kind == ObjKind.Path || it.kind == ObjKind.Shading }.map { it.bounds }, lines, g.width, g.height)
+    }.getOrDefault(emptyList())
+
+    private fun overlapY(a: TextLine, b: TextLine): Boolean {
+        val o = minOf(a.bounds.bottom, b.bounds.bottom) - maxOf(a.bounds.y, b.bounds.y)
+        return o > 0.5 * minOf(a.bounds.h, b.bounds.h)
+    }
+
+    /** Columns are the x ranges the cells cover, merged where they overlap; a cell goes to the column it starts in. */
+    private fun table(page: Int, rows: List<List<TextLine>>): FlowBlock.Table {
+        val spans = rows.flatten().map { it.bounds.x to it.bounds.right }.sortedBy { it.first }
+        val cols = ArrayList<Pair<Double, Double>>()
+        for ((x0, x1) in spans) {
+            val c = cols.lastOrNull()
+            if (c != null && x0 < c.second) cols[cols.size - 1] = c.first to max(c.second, x1) else cols.add(x0 to x1)
+        }
+        val maxCells = rows.maxOf { it.size }
+        if (cols.size < maxCells) {
+            // a wide cell bridged two columns: fall back to cells in order
+            return FlowBlock.Table(page, rows.map { r -> List(maxCells) { i -> r.getOrNull(i)?.text?.trim().orEmpty() } }, List(maxCells) { 1.0 })
+        }
+        val out = rows.map { r ->
+            val cells = MutableList(cols.size) { "" }
+            for (l in r) {
+                val i = cols.indexOfLast { it.first <= l.bounds.cx }.coerceAtLeast(0)
+                cells[i] = if (cells[i].isEmpty()) l.text.trim() else cells[i] + " " + l.text.trim()
+            }
+            cells
+        }
+        val widths = cols.mapIndexed { i, c -> ((cols.getOrNull(i + 1)?.first ?: c.second) - c.first).coerceAtLeast(1.0) }
+        return FlowBlock.Table(page, out, widths)
+    }
+
     /** Reading order: two-column pages are read left column first. */
     private fun order(ls: List<TextLine>, pageW: Double): List<TextLine> {
         if (ls.size < 8) return ls.sortedWith(compareBy({ it.bounds.y }, { it.bounds.x }))
@@ -169,7 +233,9 @@ object Reflow {
         val left = ls.filter { it.bounds.right < mid + 4 }
         val right = ls.filter { it.bounds.x > mid - 4 }
         val spanning = ls.filter { it.bounds.x < mid - 4 && it.bounds.right > mid + 4 }
-        val twoCol = left.size >= 4 && right.size >= 4 && spanning.size < ls.size * 0.2
+        // short cells side by side are a table, not columns of text
+        fun prose(xs: List<TextLine>) = xs.map { it.text.length }.sorted().let { it.isNotEmpty() && it[it.size / 2] >= 20 }
+        val twoCol = left.size >= 4 && right.size >= 4 && spanning.size < ls.size * 0.2 && prose(left) && prose(right)
         if (!twoCol) return ls.sortedWith(compareBy({ it.bounds.y }, { it.bounds.x }))
         // spanning lines (titles) above the columns come first, the rest in column order
         val colTop = (left + right).minOf { it.bounds.y }

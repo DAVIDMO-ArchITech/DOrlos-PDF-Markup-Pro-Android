@@ -82,8 +82,8 @@ Personal developer accounts created after November 2023 must run a closed test b
 4. **Countries/regions** tab → add the countries where your testers live (or all).
 5. **Create new release**:
    - When asked about app signing, choose **Use Google-generated key** (Play App Signing; see the note below).
-   - Upload `DOrlos-PDF-Markup-Pro-Android-v1.0.0.aab` from the GitHub release (or build it, see step 9).
-   - Release name: `1.0.0`. Release notes: `First release.`
+   - Upload `DOrlos-PDF-Markup-Pro-Android-v1.1.0.aab` from the GitHub release (or build it, see step 9).
+   - Release name: `1.1.0`. Release notes: `First release on Google Play: read, mark up, sign, redact and organize PDFs, OCR for scans, and convert to Word and Excel.`
    - **Next → Save → Send for review**.
 6. The first review usually takes from a few hours to a few days. When it's approved, copy the **opt-in link** from the Testers tab and send it to your testers. Each tester taps it, taps **Become a tester**, then installs the app from Google Play.
 7. Wait **14 full days** from when the 12th tester opted in. The dashboard shows the count and the days.
@@ -101,7 +101,7 @@ Answer honestly and in plain words. A review takes up to about a week. If Google
 
 ## 8. Publish to production
 
-**Test and release → Production → Create new release → Add from library**, pick the same 1.0.0 build, choose countries, and **Send for review**. When it's approved, the app is live and people can find it in Google Play. You can choose **Managed publishing** if you'd like to press the final "Publish" button yourself after approval.
+**Test and release → Production → Create new release → Add from library**, pick the same 1.1.0 build, choose countries, and **Send for review**. When it's approved, the app is live and people can find it in Google Play. You can choose **Managed publishing** if you'd like to press the final "Publish" button yourself after approval.
 
 ---
 

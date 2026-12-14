@@ -46,6 +46,9 @@ Mark text or an area and tap Apply. The text and pictures underneath are removed
 ORGANIZE PAGES
 Turn, move, duplicate and delete pages, insert blank pages or pages from another PDF, and save chosen pages as a new PDF.
 
+SCANS, WORD AND EXCEL
+Recognize the text in scanned PDFs (English) so you can search, select and copy it. Recognition runs on your phone. Save any PDF as an editable Word document or an Excel workbook, with tables split into cells.
+
 TEXT FILES TOO
 Open .txt, .md, README, .log and .csv files in a simple notepad with search, undo and redo. Line endings and encoding are kept as they were.
 

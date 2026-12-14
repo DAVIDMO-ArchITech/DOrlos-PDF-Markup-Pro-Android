@@ -42,6 +42,8 @@ Also on Windows: [PDF Markup Pro for Windows](https://github.com/DAVIDMO-ArchITe
 | 🔎 **Search and comments list** | Find words with a hit counter. See every markup in one list and jump to it. |
 | 📝 **Text mode** | Opens `.txt`, `.md`, `README`, `.log`, `.csv` and similar files in a plain notepad with search, undo and redo. Line endings and encoding are kept as they were. |
 | 📂 **Works with your files** | Appears in **Open with** and **Share** for PDFs and text files from Files, Gmail, Drive, downloads and other apps. Saves back to the same file when Android allows it, and asks where to save a copy when it doesn't, so changes are never lost. Recent files with thumbnails, a Files tab and Starred files. |
+| 🔤 **OCR for scanned PDFs** | Turn pictures of pages into text you can search, select and copy. Recognition runs on your phone with Tesseract; nothing is uploaded. The page looks exactly the same. |
+| 📤 **Convert to Word and Excel** | Save a PDF as an editable Word document (headings, paragraphs, lists, tables and pictures) or as an Excel workbook, with tables split into cells and amounts and percentages as real numbers. Works on scanned PDFs after OCR. |
 | 🧾 **More** | New blank PDF, PDF from photos, print, share, flatten markups, password-protected PDFs, unlimited undo, light and dark themes. |
 | 🔒 **Private** | No internet permission at all, so nothing can be uploaded. No account, no ads, no analytics. Your markups are standard PDF annotations that other PDF apps can show and edit. |
 
@@ -95,15 +97,18 @@ Compared in December 2026 against each app's Android version and its free tier a
 | No internet permission (nothing can be uploaded) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | No ads or upgrade prompts | ✅ | ❌ upgrade prompts | ❌ upgrade prompts | ❌ upgrade prompts | ✅ |
 | Cloud storage, e-signature requests, AI assistant | ❌ (on purpose) | ✅ / Paid | ✅ / Paid | ✅ / Paid | Cloud |
-| Convert to Word / Excel, OCR | ❌ | Paid | Paid | Paid | ❌ |
+| Convert to Word / Excel | ✅ | Paid | Paid | Paid | ❌ |
+| OCR for scanned pages | ✅ on the phone | Paid | Paid | Paid | ❌ |
 | Open source | ✅ ([MIT](LICENSE)) | ❌ | ❌ | ❌ | ❌ |
 
-> **Honest note:** the big PDF apps do more than this one: cloud sync, converting to Word and Excel, OCR for scans, e-signature workflows and years of handling unusual PDFs. If you need those, they're worth paying for. For reading, marking up, signing, redacting and rearranging PDFs on your phone, you shouldn't need a subscription or an account. Tiers and prices change often; this table reflects each app's listing at the time of writing. Corrections are welcome in [Discussions](https://github.com/DAVIDMO-ArchITech/DOrlos-PDF-Markup-Pro-Android/discussions).
+> **Honest note:** the big PDF apps do more than this one: cloud sync, PowerPoint conversion, OCR in many languages, e-signature workflows and years of handling unusual PDFs. If you need those, they're worth paying for. For reading, marking up, signing, redacting and rearranging PDFs on your phone, you shouldn't need a subscription or an account. Tiers and prices change often; this table reflects each app's listing at the time of writing. Corrections are welcome in [Discussions](https://github.com/DAVIDMO-ArchITech/DOrlos-PDF-Markup-Pro-Android/discussions).
 
 ## Good to know
 
 - **Saving in place:** Android lets an app change a file only if the app that provided it allows writing. Files from the Files app, Downloads and most storage providers save in place. Attachments opened straight from an email or a chat app are usually read-only. The app then asks where to save a copy instead of losing your changes.
-- **Flow mode** works best on PDFs made from documents (Word, web pages, reports). Scanned pages are pictures, so they have no text to reflow.
+- **Flow mode** works best on PDFs made from documents (Word, web pages, reports). Scanned pages are pictures: run **⋮ → Recognize text (OCR)** first, then they reflow too.
+- **OCR** reads English printed text. Clear, straight scans at 200 dpi or more work best; handwriting isn't recognised.
+- **Convert to Word / Excel** rebuilds the document from its text, so complex layouts (columns, text boxes, forms) come out simplified. Check the result before you send it.
 - **Redaction** removes what's under the marks when you tap **Apply** and then save. Before that, marks are only marks.
 - **Fonts:** new text uses the standard PDF fonts or fonts that come with your phone. A phone font is embedded in the PDF when you use it, which can add up to about 1 MB to the file. The standard fonts add nothing.
 
@@ -138,6 +143,7 @@ The PDF engine is [PDFium](https://pdfium.googlesource.com/pdfium/) from [pdfium
 ## Credits
 
 - [PDFium](https://pdfium.googlesource.com/pdfium/) (BSD-3-Clause / Apache-2.0) reads, draws and edits the PDFs, via [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) (MIT).
+- [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) (Apache-2.0) recognizes scanned text, via [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) (Apache-2.0) with Leptonica, and the [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) English model (Apache-2.0).
 - [Jetpack Compose and AndroidX](https://developer.android.com/jetpack/androidx) and [Material Icons](https://fonts.google.com/icons) (Apache-2.0).
 
 Every licence is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and included in full in the app (**Settings → Third-party licenses**).

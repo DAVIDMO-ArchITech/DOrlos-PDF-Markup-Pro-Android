@@ -109,8 +109,10 @@ private fun readObjects(page: Long, g: PageGeom): List<ObjInfo> {
 fun stripSubset(name: String) = if (name.length > 7 && name[6] == '+' && name.take(6).all { it.isUpperCase() }) name.substring(7) else name
 
 /** Groups the text on a page into lines. */
-fun PdfDoc.getTextLines(index: Int): List<TextLine> {
-    val objs = getObjects(index).filter { it.kind == ObjKind.Text && !it.invisible && it.text.isNotBlank() && !it.bounds.isEmpty }
+fun PdfDoc.getTextLines(index: Int, ocrFallback: Boolean = false): List<TextLine> {
+    val all = getObjects(index).filter { it.kind == ObjKind.Text && it.text.isNotBlank() && !it.bounds.isEmpty }
+    // a scanned page made searchable has only invisible (OCR) text; use it when asked and there's nothing else
+    val objs = all.filter { !it.invisible }.ifEmpty { if (ocrFallback) all else emptyList() }
     val lines = ArrayList<TextLine>()
     val horiz = objs.filter { abs(it.dirY) < 0.02 && it.dirX > 0 }.sortedWith(compareBy({ it.oy.roundToInt() }, { it.bounds.x }))
     val open = ArrayList<TextLine>()
@@ -380,6 +382,14 @@ fun PdfDoc.addText(index: Int, x: Double, y: Double, lines: List<String>, font: 
 
 /** Puts invisible text over words found by OCR so a scanned page can be searched, selected and copied. */
 fun PdfDoc.addInvisibleText(index: Int, words: List<Pair<String, VRect>>, font: PdfFontSpec) = edit("Make page searchable", listOf(index)) {
+    invisibleTextInto(index, words, font)
+}
+
+/** OCR text for several pages as one change (one undo step). */
+fun PdfDoc.addInvisibleTextPages(pages: Map<Int, List<Pair<String, VRect>>>, font: PdfFontSpec) =
+    edit("Make searchable", pages.keys) { for ((index, words) in pages) if (words.isNotEmpty()) invisibleTextInto(index, words, font) }
+
+private fun PdfDoc.invisibleTextInto(index: Int, words: List<Pair<String, VRect>>, font: PdfFontSpec) {
     val g = geom(index)
     val page = Native.FPDF_LoadPage(doc, index)
     val keep: List<SigItem>
@@ -398,7 +408,8 @@ fun PdfDoc.addInvisibleText(index: Int, words: List<Pair<String, VRect>>, font: 
             val w = g.toViewRect(o[0], o[1], o[2], o[3]).w
             val k = if (w > 0.01) box.w / w else 1.0
             val p = g.toPage(box.x, box.bottom - box.h * 0.2)
-            val obj = makeText(f, size, text, Affine(r.x * k, r.y * k, u.x, u.y, 0.0, 0.0), p.x, p.y, 0xFF000000.toInt(), font)
+            // a trailing space, so copied and searched text has spaces between the words
+            val obj = makeText(f, size, "$text ", Affine(r.x * k, r.y * k, u.x, u.y, 0.0, 0.0), p.x, p.y, 0xFF000000.toInt(), font)
             Native.FPDFTextObj_SetTextRenderMode(obj, 3) // invisible: searchable, not drawn
             Native.FPDFPage_InsertObject(page, obj)
         }

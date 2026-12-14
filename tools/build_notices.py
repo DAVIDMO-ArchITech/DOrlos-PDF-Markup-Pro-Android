@@ -15,7 +15,36 @@ LIBS = [  # (name, what it is used for, licence, link)
     ("Jetpack Compose, AndroidX (Activity, Core, Lifecycle)", "The app's screens", "Apache-2.0", "https://developer.android.com/jetpack/androidx"),
     ("Material Icons (Compose material-icons-extended)", "Toolbar icons and the icons you can place on pages", "Apache-2.0", "https://fonts.google.com/icons"),
     ("Kotlin standard library, kotlinx.coroutines, kotlinx.serialization", "Language runtime", "Apache-2.0", "https://kotlinlang.org/"),
+    ("Tesseract OCR 5.5.1", "Recognizes text on scanned pages, on the phone", "Apache-2.0", "https://github.com/tesseract-ocr/tesseract"),
+    ("Tesseract4Android 4.9.0", "Tesseract built for Android", "Apache-2.0", "https://github.com/adaptech-cz/Tesseract4Android"),
+    ("Leptonica", "Image handling for Tesseract", "BSD-2-Clause", "http://www.leptonica.org/"),
+    ("libjpeg (Independent JPEG Group), libpng 1.6.48", "Image formats for Leptonica", "IJG / libpng", "https://ijg.org/"),
+    ("tessdata_fast, English model (eng.traineddata)", "The language data OCR reads with", "Apache-2.0", "https://github.com/tesseract-ocr/tessdata_fast"),
 ]
+
+LEPTONICA = """Copyright (C) Leptonica.  All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above
+   copyright notice, this list of conditions and the following
+   disclaimer in the documentation and/or other materials
+   provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL ANY
+CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."""
 
 # libraries built into PDFium, with their licence files in cpp/pdfium/licenses
 PDFIUM_PARTS = [
@@ -46,6 +75,16 @@ for name, f in PDFIUM_PARTS:
     p = os.path.join(PDFIUM, "licenses", f)
     if os.path.exists(p):
         section(f"{name} (part of PDFium)", read(p))
+section("Tesseract OCR, Tesseract4Android and the tessdata_fast English model (Apache-2.0)",
+        "Tesseract: Copyright the Tesseract OCR authors and Google LLC. Tesseract4Android: Copyright Robert Pösel and contributors.\n"
+        "tessdata_fast: Copyright Google LLC and the Tesseract OCR authors.\n"
+        "Licensed under the Apache License, Version 2.0; the full text is given above in the Abseil section\n"
+        "and at https://www.apache.org/licenses/LICENSE-2.0")
+section("Leptonica (BSD-2-Clause, part of Tesseract4Android)", LEPTONICA)
+section("libjpeg and libpng (part of Tesseract4Android)",
+        "This software is based in part on the work of the Independent JPEG Group.\n"
+        "The IJG licence for libjpeg and the libpng licence are given in full above, in the\n"
+        "libjpeg-turbo (IJG) and libpng sections; the same terms apply to these copies.")
 section("AndroidX, Jetpack Compose, Material Icons, Kotlin, kotlinx (Apache-2.0)",
         "Copyright The Android Open Source Project, Google LLC, and JetBrains s.r.o. and Kotlin Programming Language contributors.\n"
         "Licensed under the Apache License, Version 2.0; the full text is given above in the Abseil section\n"
@@ -63,6 +102,8 @@ for n, use, lic, link in LIBS:
     md.append(f"| {n} | {use} | {lic} | <{link}> |")
 md += ["", "## Inside PDFium", "",
        "PDFium itself includes: " + ", ".join(n for n, _ in PDFIUM_PARTS) + ". Their licences (BSD, MIT, zlib, IJG, FreeType, ICU, Apache-2.0 and similar permissive licences) are in the full file.", "",
+       "## Inside Tesseract4Android", "",
+       "Tesseract4Android includes Tesseract, Leptonica, libjpeg and libpng (listed above). This software is based in part on the work of the Independent JPEG Group.", "",
        "## Fonts", "",
        "No fonts are bundled. New text uses the 14 standard PDF fonts (which need nothing embedded) or fonts that come with your phone",
        "(Roboto, Noto Serif, Dancing Script and others). A phone font is embedded in the PDF whole when you use it, as its licence",

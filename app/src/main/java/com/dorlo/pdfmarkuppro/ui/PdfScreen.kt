@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dorlo.pdfmarkuppro.pdf.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -161,6 +162,72 @@ fun PdfScreen(session: PdfSession, prefs: Prefs, startPage: Int, onClose: (lastP
         }
     }
 
+    // ── OCR and conversion ──
+    var workTitle by remember { mutableStateOf<String?>(null) }
+    var workDone by remember { mutableIntStateOf(0) }
+    var workTotal by remember { mutableIntStateOf(0) }
+    var workJob by remember { mutableStateOf<Job?>(null) }
+    var askOcrFirst by remember { mutableStateOf<String?>(null) }   // "word" / "excel" waiting for OCR
+    val baseName = session.name.removeSuffix(".pdf").removeSuffix(".PDF")
+
+    fun convert(kind: String, uri: Uri) {
+        workTitle = if (kind == "word") "Converting to Word" else "Converting to Excel"; workDone = 0; workTotal = doc.pageCount
+        workJob = scope.launch {
+            try {
+                val (count, bytes) = withContext(Dispatchers.Default) {
+                    val o = java.io.ByteArrayOutputStream()
+                    val n = if (kind == "word") Convert.toDocx(doc, baseName, o) { workDone = it + 1 } else Convert.toXlsx(doc, baseName, o) { workDone = it + 1 }
+                    n to o.toByteArray()
+                }
+                if (count == 0) {
+                    withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) } }
+                    c.message = "There's no text in this PDF to convert."
+                } else {
+                    withContext(Dispatchers.IO) { Files.write(ctx.contentResolver, uri, bytes) }
+                    c.message = "Saved as ${Files.displayName(ctx.contentResolver, uri)}"
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Throwable) { c.message = e.message ?: "Converting didn't work." }
+            finally { workTitle = null; workJob = null }
+        }
+    }
+    val toWord = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) { it?.let { u -> convert("word", u) } }
+    val toExcel = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")) { it?.let { u -> convert("excel", u) } }
+    fun pickConvertTarget(kind: String) = if (kind == "word") toWord.launch("$baseName.docx") else toExcel.launch("$baseName.xlsx")
+
+    fun ocr(pages: List<Int>, then: String? = null) {
+        if (pages.isEmpty()) { c.message = "Every page already has text, so search and copy already work."; return }
+        workTitle = "Recognizing text"; workDone = 0; workTotal = pages.size
+        workJob = scope.launch {
+            var ok = false
+            try {
+                val found = withContext(Dispatchers.Default) { Ocr.recognize(ctx, doc, pages) { workDone = it } }
+                val words = found.values.sumOf { it.size }
+                if (words == 0) c.message = "No text was found. OCR works on printed text in pictures of pages."
+                else {
+                    withContext(Dispatchers.Default) { doc.addInvisibleTextPages(found, PdfFontSpec.HELVETICA) }
+                    c.message = "Found $words words. You can now search, select and copy them. Save to keep this."
+                    ok = true
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { c.message = "Stopped. Nothing was changed." }
+            catch (e: Throwable) { c.message = e.message ?: "Text recognition didn't work." }
+            finally { workTitle = null; workJob = null }
+            if (ok && then != null) pickConvertTarget(then)
+        }
+    }
+    fun startConvert(kind: String) {
+        scope.launch {
+            val scanned = withContext(Dispatchers.Default) { Ocr.pagesWithoutText(doc).size == doc.pageCount }
+            if (scanned) askOcrFirst = kind else pickConvertTarget(kind)
+        }
+    }
+    // a scanned PDF: offer OCR once, when it opens
+    LaunchedEffect(doc) {
+        if (session.uri == null) return@LaunchedEffect
+        val pages = withContext(Dispatchers.Default) { if (Ocr.looksScanned(doc)) Ocr.pagesWithoutText(doc) else emptyList() }
+        if (pages.isNotEmpty() && snack.showSnackbar("This PDF looks scanned. Recognize its text so you can search and copy it?", "Recognize", true, SnackbarDuration.Long) == SnackbarResult.ActionPerformed) ocr(pages)
+    }
+
     BackHandler {
         when {
             c.dialog != null -> c.dialog = null
@@ -229,6 +296,10 @@ fun PdfScreen(session: PdfSession, prefs: Prefs, startPage: Int, onClose: (lastP
                                 DropdownMenuItem(text = { Text("Bookmarks") }, leadingIcon = { Icon(Icons.Filled.Bookmarks, null) }, onClick = { menu = false; panel = "bookmarks" })
                                 DropdownMenuItem(text = { Text("Go to page") }, leadingIcon = { Icon(Icons.Filled.Pages, null) }, onClick = { menu = false; c.dialog = Dialog.GoToPage })
                                 DropdownMenuItem(text = { Text("Flatten markups") }, leadingIcon = { Icon(Icons.Filled.Layers, null) }, onClick = { menu = false; c.run("Flatten") { doc.flatten((0 until doc.pageCount).toList()) }; c.message = "Markups are now part of the pages." })
+                                HorizontalDivider()
+                                DropdownMenuItem(text = { Text("Recognize text (OCR)") }, leadingIcon = { Icon(Icons.Filled.DocumentScanner, null) }, onClick = { menu = false; scope.launch { ocr(withContext(Dispatchers.Default) { Ocr.pagesWithoutText(doc) }) } })
+                                DropdownMenuItem(text = { Text("Convert to Word") }, leadingIcon = { Icon(Icons.Filled.Description, null) }, onClick = { menu = false; startConvert("word") })
+                                DropdownMenuItem(text = { Text("Convert to Excel") }, leadingIcon = { Icon(Icons.Filled.TableChart, null) }, onClick = { menu = false; startConvert("excel") })
                                 HorizontalDivider()
                                 DropdownMenuItem(text = { Text("Undo") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Undo, null) }, enabled = doc.canUndo, onClick = { menu = false; c.undo() })
                                 DropdownMenuItem(text = { Text("Redo") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Redo, null) }, enabled = doc.canRedo, onClick = { menu = false; c.redo() })
@@ -305,6 +376,25 @@ fun PdfScreen(session: PdfSession, prefs: Prefs, startPage: Int, onClose: (lastP
 
     DocDialogs(c)
 
+    workTitle?.let { title ->
+        AlertDialog(onDismissRequest = {}, properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+            title = { Text(title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LinearProgressIndicator(progress = { if (workTotal > 0) workDone.toFloat() / workTotal else 0f }, modifier = Modifier.fillMaxWidth())
+                    Text(if (title.startsWith("Recognizing")) "Page ${minOf(workDone + 1, workTotal)} of $workTotal. Done on this phone; nothing is uploaded."
+                         else "Page ${minOf(workDone + 1, workTotal)} of $workTotal", style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = {},
+            dismissButton = { if (title.startsWith("Recognizing")) TextButton(onClick = { workJob?.cancel() }) { Text("Stop") } })
+    }
+    askOcrFirst?.let { kind ->
+        AlertDialog(onDismissRequest = { askOcrFirst = null }, title = { Text("Recognize the text first?") },
+            text = { Text("This PDF is made of pictures of pages, so there's no text to convert yet. Recognize the text first (on this phone), then convert it?") },
+            confirmButton = { TextButton(onClick = { askOcrFirst = null; scope.launch { ocr(withContext(Dispatchers.Default) { Ocr.pagesWithoutText(doc) }, then = kind) } }) { Text("Recognize and convert") } },
+            dismissButton = { TextButton(onClick = { askOcrFirst = null }) { Text("Cancel") } })
+    }
     if (askSave) AlertDialog(onDismissRequest = { askSave = false }, title = { Text("Save changes?") },
         text = { Text("You changed ${session.name}. Save before closing?") },
         confirmButton = { TextButton(onClick = { askSave = false; save(close = true) }) { Text("Save") } },
