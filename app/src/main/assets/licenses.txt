@@ -1,4 +1,4 @@
-D.Orlo's PDF Markup Pro for Android - third-party licences
+PDF Markup Pro for Android (by D.Orlo's Apps) - third-party licences
 ==========================================================
 
 The app is MIT licensed. It includes the software below; each licence is given in full.

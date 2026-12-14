@@ -167,7 +167,7 @@ private fun RecentList(prefs: Prefs, files: List<RecentFile>, onOpen: (RecentFil
                         if (f.kind == "pdf") "PDF" else "Text",
                         if (f.pages > 0) "${f.pages} page${if (f.pages == 1) "" else "s"}" else null,
                         if (f.size > 0) Formatter.formatShortFileSize(ctx, f.size) else null,
-                        DateUtils.getRelativeTimeSpanString(f.opened, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString())
+                        (if (System.currentTimeMillis() - f.opened < DateUtils.MINUTE_IN_MILLIS) "Just now" else DateUtils.getRelativeTimeSpanString(f.opened, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()))
                     Text(parts.joinToString(" · "), maxLines = 1)
                 },
                 trailingContent = {
@@ -216,7 +216,7 @@ fun SettingsScreen(prefs: Prefs, version: String, onBack: () -> Unit, onLicenses
                 modifier = Modifier.clickable { confirmClear = true })
             HorizontalDivider()
             Text("About", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp))
-            ListItem(headlineContent = { Text("D.Orlo's PDF Markup Pro") }, supportingContent = { Text("Version $version · Works offline. Nothing you open is uploaded anywhere.") }, leadingContent = { Icon(Icons.Filled.Info, null) })
+            ListItem(headlineContent = { Text("PDF Markup Pro") }, supportingContent = { Text("Version $version · by D.Orlo's Apps · Works offline. Nothing you open is uploaded anywhere.") }, leadingContent = { Icon(Icons.Filled.Info, null) })
             ListItem(headlineContent = { Text("Privacy policy") }, leadingContent = { Icon(Icons.Filled.PrivacyTip, null) },
                 modifier = Modifier.clickable { uri.openUri("https://github.com/DAVIDMO-ArchITech/DOrlos-PDF-Markup-Pro-Android/blob/main/PRIVACY.md") })
             ListItem(headlineContent = { Text("Source code and help") }, leadingContent = { Icon(Icons.Filled.Code, null) },

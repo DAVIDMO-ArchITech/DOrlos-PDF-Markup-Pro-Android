@@ -144,10 +144,12 @@ fun TextScreen(session: TextSession, prefs: Prefs, onClose: () -> Unit, onSaved:
                 withContext(Dispatchers.IO) { Files.write(ctx.contentResolver, uri, session.file.encode(text)) }
                 saved = text; onSaved(uri)
                 if (close) onClose() else snack.showSnackbar("Saved")
-            } catch (e: SecurityException) {
+            } catch (e: Exception) {
+                // no write access after all, or the provider refused: save a copy instead
                 session.writable = false
                 saveAs.launch(session.name)
-            } catch (e: Exception) { snack.showSnackbar(e.message ?: "Saving didn't work.") }
+                snack.showSnackbar("This file can't be changed in place. Choose where to save a copy.")
+            }
         }
     }
 

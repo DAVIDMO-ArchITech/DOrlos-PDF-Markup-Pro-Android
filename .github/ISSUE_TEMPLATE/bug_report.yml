@@ -1,0 +1,59 @@
+name: 🐞 Bug report
+description: Something doesn't work right
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this!
+        **Please don't upload private documents.** The page count, the file size, where the file came from and what the app said are usually enough. If a sample helps, make a test file with nothing personal in it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: I highlighted a line in Comment mode, tapped Save, and the app said the file can't be changed in place…
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown in Settings → About.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which part of the app?
+      options:
+        - Opening or saving files
+        - Comment (highlight, notes, drawing, shapes, stamps)
+        - Edit text & images
+        - Fill & Sign
+        - Redact
+        - Organize pages
+        - Flow mode
+        - Search
+        - Text mode (.txt, .md, .csv…)
+        - Home, Files or Starred
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: input
+    attributes:
+      label: About the file
+      description: Pages, size, and where it came from (scanner, Word, email, a website…). Password protected?
+      placeholder: "e.g. 3 pages, 400 KB, made in Word, opened from Gmail, no password"
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: "e.g. Pixel 8, Android 16"
+  - type: textarea
+    id: message
+    attributes:
+      label: Message shown by the app (if any)
+      render: text

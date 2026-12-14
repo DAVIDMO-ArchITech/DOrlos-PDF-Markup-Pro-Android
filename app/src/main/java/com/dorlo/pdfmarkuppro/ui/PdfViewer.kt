@@ -66,7 +66,11 @@ class ViewerState(val doc: PdfDoc, private val scope: CoroutineScope, private va
     var scrollY by mutableFloatStateOf(0f); private set
     var frame by mutableIntStateOf(0); private set          // bumps when a render lands
     var layoutVersion by mutableIntStateOf(0); private set
-    var topInset = 0f; var bottomInset = 0f
+    // room left for the bars; the insets arrive after the first layout, so a change lays the pages out again
+    var topInset = 0f
+        set(v) { if (field != v) { field = v; if (viewW > 0) { relayout(); requestRenders() } } }
+    var bottomInset = 0f
+        set(v) { if (field != v) { field = v; if (viewW > 0) { relayout(); requestRenders() } } }
     /** Height of the on-screen keyboard, when it covers the pages. */
     var keyboard = 0f
 

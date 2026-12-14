@@ -32,7 +32,7 @@ def read(p):
     return open(p, encoding="utf-8", errors="replace").read().strip()
 
 
-full = ["D.Orlo's PDF Markup Pro for Android - third-party licences", "=" * 58, "",
+full = ["PDF Markup Pro for Android (by D.Orlo's Apps) - third-party licences", "=" * 58, "",
         "The app is MIT licensed. It includes the software below; each licence is given in full.", ""]
 
 
@@ -55,7 +55,7 @@ os.makedirs(os.path.dirname(OUT), exist_ok=True)
 open(OUT, "w", encoding="utf-8", newline="\n").write("\n".join(full) + "\n")
 
 md = ["# Third-party notices", "",
-      "D.Orlo's PDF Markup Pro for Android is MIT licensed (see [LICENSE](LICENSE)). It includes the software below.",
+      "PDF Markup Pro for Android (by D.Orlo's Apps) is MIT licensed (see [LICENSE](LICENSE)). It includes the software below.",
       "Every licence text is included in full in [app/src/main/assets/licenses.txt](app/src/main/assets/licenses.txt),",
       "which is built into the app (**Settings → Third-party licenses**).", "",
       "| Component | Used for | License | Source |", "|---|---|---|---|"]
@@ -64,7 +64,8 @@ for n, use, lic, link in LIBS:
 md += ["", "## Inside PDFium", "",
        "PDFium itself includes: " + ", ".join(n for n, _ in PDFIUM_PARTS) + ". Their licences (BSD, MIT, zlib, IJG, FreeType, ICU, Apache-2.0 and similar permissive licences) are in the full file.", "",
        "## Fonts", "",
-       "No fonts are bundled. New text uses the 14 standard PDF fonts (which need nothing embedded) or fonts that come with your phone,",
-       "which are embedded in the PDF only as the letters you type, as their licences allow.", ""]
+       "No fonts are bundled. New text uses the 14 standard PDF fonts (which need nothing embedded) or fonts that come with your phone",
+       "(Roboto, Noto Serif, Dancing Script and others). A phone font is embedded in the PDF whole when you use it, as its licence",
+       "(Apache-2.0 or SIL Open Font License) allows. Typed signatures are saved as drawn outlines, so no font is embedded for them.", ""]
 open(os.path.join(ROOT, "THIRD-PARTY-NOTICES.md"), "w", encoding="utf-8", newline="\n").write("\n".join(md))
 print("wrote", OUT, "and THIRD-PARTY-NOTICES.md")

@@ -126,7 +126,8 @@ fun PdfScreen(session: PdfSession, prefs: Prefs, startPage: Int, onClose: (lastP
                 doc.markSaved(); onSaved(uri)
                 c.message = "Saved"
                 if (close) onClose(viewer.currentPage())
-            } catch (e: SecurityException) {
+            } catch (e: Exception) {
+                // no write access after all, or the provider refused: save a copy instead
                 session.writable = false
                 c.message = "This file can't be changed in place. Choose where to save a copy."
                 saveAs.launch(session.name.removeSuffix(".pdf") + " (edited).pdf")
@@ -185,9 +186,10 @@ fun PdfScreen(session: PdfSession, prefs: Prefs, startPage: Int, onClose: (lastP
     // leave room for the bars, so the first page starts below the top bar and the last can scroll above the tools
     val ins = WindowInsets.systemBars
     val dens = LocalDensity.current
-    viewer.topInset = ins.getTop(dens) + with(dens) { 56.dp.toPx() }
-    viewer.bottomInset = ins.getBottom(dens) + with(dens) { 72.dp.toPx() }
-    viewer.keyboard = WindowInsets.ime.getBottom(dens).toFloat()
+    val topIn = ins.getTop(dens) + with(dens) { 56.dp.toPx() }
+    val bottomIn = ins.getBottom(dens) + with(dens) { 72.dp.toPx() }
+    val kbIn = WindowInsets.ime.getBottom(dens).toFloat()
+    SideEffect { viewer.topInset = topIn; viewer.bottomInset = bottomIn; viewer.keyboard = kbIn }
     val selColor = MaterialTheme.colorScheme.tertiary
     val density = LocalDensity.current.density
     Box(Modifier.fillMaxSize().background(if (dark) Color(0xFF26262A) else Color(0xFFE4E4E7))) {
@@ -281,7 +283,7 @@ fun PdfScreen(session: PdfSession, prefs: Prefs, startPage: Int, onClose: (lastP
         }
     }
 
-    if (showSets) ModalBottomSheet(onDismissRequest = { showSets = false }) {
+    if (showSets) ModalBottomSheet(onDismissRequest = { showSets = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text("Tools", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
         for (s in ToolSet.entries) ListItem(
             headlineContent = { Text(s.label) }, supportingContent = { Text(s.blurb) },

@@ -182,7 +182,9 @@ class DocController(val doc: PdfDoc, val viewer: ViewerState, val prefs: Prefs, 
             Tool.Pen, Tool.Highlighter -> { dragKind = 1; liveStroke = hp.page to listOf(Pt(hp.x, hp.y)) }
             Tool.Highlight, Tool.Underline, Tool.StrikeOut, Tool.RedactText -> {
                 val c = doc.charAt(hp.page, hp.x, hp.y, tol())
-                if (c >= 0) { dragKind = 3; liveText = TextSel(hp.page, c, c) }
+                if (c >= 0) {   // text markups snap to whole words, like a long-press selection
+                    dragKind = 3; anchorWord = wordOr(hp.page, c); liveText = TextSel(hp.page, anchorWord.first, anchorWord.last)
+                }
                 else if (t == Tool.Highlight || t == Tool.RedactText) { dragKind = 2; liveRect = Triple(hp.page, Pt(hp.x, hp.y), Pt(hp.x, hp.y)) }
                 else return false
             }
@@ -219,7 +221,7 @@ class DocController(val doc: PdfDoc, val viewer: ViewerState, val prefs: Prefs, 
             3 -> liveText?.let { s ->
                 val q = viewer.toPage(s.page, p)
                 val c = doc.charAt(s.page, q.x, q.y, tol() * 2)
-                if (c >= 0) liveText = s.copy(b = c)
+                if (c >= 0) { val w = wordOr(s.page, c); liveText = TextSel(s.page, minOf(anchorWord.first, w.first), maxOf(anchorWord.last, w.last)) }
             }
             4, 6 -> liveMove = p - dragStart
             5, 7 -> {
@@ -241,10 +243,7 @@ class DocController(val doc: PdfDoc, val viewer: ViewerState, val prefs: Prefs, 
             11 -> textSel?.let { s ->
                 val q = viewer.toPage(s.page, p)
                 val c = doc.charAt(s.page, q.x, q.y, tol() * 2)
-                if (c >= 0) {
-                    val w = doc.wordAt(s.page, c).takeIf { !it.isEmpty() } ?: (c..c)
-                    textSel = TextSel(s.page, minOf(anchorWord.first, w.first), maxOf(anchorWord.last, w.last))
-                }
+                if (c >= 0) { val w = wordOr(s.page, c); textSel = TextSel(s.page, minOf(anchorWord.first, w.first), maxOf(anchorWord.last, w.last)) }
             }
         }
     }
@@ -279,7 +278,8 @@ class DocController(val doc: PdfDoc, val viewer: ViewerState, val prefs: Prefs, 
                     else -> {}
                 }
             }
-            3 -> liveText?.let { s ->
+            3 -> liveText?.let { s0 ->
+                val s = trimmed(s0) ?: return@let
                 val rects = doc.rangeRects(s.page, s.start, s.end)
                 if (rects.isNotEmpty()) when (t) {
                     Tool.RedactText -> redactions[s.page] = (redactions[s.page] ?: emptyList()) + rects.map { it.inflate(0.5) }
@@ -358,11 +358,11 @@ class DocController(val doc: PdfDoc, val viewer: ViewerState, val prefs: Prefs, 
             Tool.Check, Tool.Cross, Tool.Dot -> {
                 val name = when (t) { Tool.Check -> "check"; Tool.Cross -> "close"; else -> "dot" }
                 val s = if (t == Tool.Dot) 8.0 else 18.0
-                run(t.label) { doc.addMarkup(hp.page, Markup(MarkKind.Icon, rect = VRect(hp.x - s / 2, hp.y - s / 2, s, s), color = color, text = name, fontKey = "icon:material", author = author)) }
+                run(t.label) { doc.addMarkup(hp.page, Markup(MarkKind.Icon, rect = centred(hp.page, hp.x, hp.y, s, s), color = color, text = name, fontKey = "icon:material", author = author)) }
             }
             Tool.Icon -> armedIcon?.let { name ->
                 val s = 28.0
-                run("Icon") { doc.addMarkup(hp.page, Markup(MarkKind.Icon, rect = VRect(hp.x - s / 2, hp.y - s / 2, s, s), color = color, text = name, fontKey = "icon:material", author = author)) }
+                run("Icon") { doc.addMarkup(hp.page, Markup(MarkKind.Icon, rect = centred(hp.page, hp.x, hp.y, s, s), color = color, text = name, fontKey = "icon:material", author = author)) }
             } ?: run { dialog = Dialog.ChooseIcon }
             Tool.Stamp -> armedStamp?.let { st -> placeStamp(hp.page, hp.x, hp.y, st) } ?: run { dialog = Dialog.ChooseStamp }
             Tool.Sign, Tool.Initials -> armedSignature?.let { sig -> placeSignature(hp.page, hp.x, hp.y, sig) } ?: run { dialog = Dialog.ChooseSignature(t == Tool.Initials) }
@@ -387,6 +387,18 @@ class DocController(val doc: PdfDoc, val viewer: ViewerState, val prefs: Prefs, 
             }
         }
     }
+
+    /** The word around character [c], or just that character when it isn't part of a word. */
+    /** [s] without spaces or line breaks at either end; null when nothing but spaces is left. */
+    private fun trimmed(s: TextSel): TextSel? {
+        val t = doc.getText(s.page).text
+        var a = s.start; var b = s.end
+        while (a <= b && a in t.indices && t[a].isWhitespace()) a++
+        while (b >= a && b in t.indices && t[b].isWhitespace()) b--
+        return if (a > b) null else TextSel(s.page, a, b)
+    }
+
+    private fun wordOr(page: Int, c: Int): IntRange = doc.wordAt(page, c).takeIf { !it.isEmpty() } ?: (c..c)
 
     override fun onLongPress(p: Offset): Boolean {
         val hp = viewer.hit(p) ?: return false
@@ -415,16 +427,24 @@ class DocController(val doc: PdfDoc, val viewer: ViewerState, val prefs: Prefs, 
         run("Text") { doc.addMarkup(page, Markup(MarkKind.TextBox, rect = VRect(x - 4, top - 3, w, h), color = color, width = 0.0, text = text, fontSize = size, fontKey = fontKey, author = author)) }
     }
 
+    /** A w×h box centred on (x, y), moved as needed so it stays on the page. */
+    private fun centred(page: Int, x: Double, y: Double, w: Double, h: Double): VRect {
+        val g = doc.geom(page)
+        val left = (x - w / 2).coerceIn(0.0, max(0.0, g.width - w))
+        val top = (y - h / 2).coerceIn(0.0, max(0.0, g.height - h))
+        return VRect(left, top, w, h)
+    }
+
     fun placeStamp(page: Int, x: Double, y: Double, st: ArmedStamp) {
         val sub = listOfNotNull(if (st.withName) prefs.author.takeIf { it.isNotBlank() } else null,
             if (st.withDate) LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) else null).joinToString(" · ")
-        val w = max(110.0, st.text.length * 13.0 + 30); val h = if (sub.isEmpty()) 40.0 else 52.0
-        run("Stamp") { doc.addMarkup(page, Markup(MarkKind.Stamp, rect = VRect(x - w / 2, y - h / 2, w, h), color = st.color, text = st.text, subText = sub, author = author)) }
+        val w = max(120.0, st.text.length * 15.0 + 40); val h = if (sub.isEmpty()) 40.0 else 52.0
+        run("Stamp") { doc.addMarkup(page, Markup(MarkKind.Stamp, rect = centred(page, x, y, w, h), color = st.color, text = st.text, subText = sub, author = author)) }
     }
 
     fun placeSignature(page: Int, x: Double, y: Double, s: SavedSignature) {
         val w = if (s.initials) 70.0 else 150.0; val h = w / 3
-        val r = VRect(x - w / 2, y - h / 2, w, h)
+        val r = centred(page, x, y, w, h)
         val m = if (s.strokes.isNotEmpty()) {
             val k = w / 300.0
             Markup(MarkKind.Signature, strokes = s.strokes.map { st -> st.chunked(2).filter { it.size == 2 }.map { Pt(r.x + it[0] * k, r.y + it[1] * k) } },

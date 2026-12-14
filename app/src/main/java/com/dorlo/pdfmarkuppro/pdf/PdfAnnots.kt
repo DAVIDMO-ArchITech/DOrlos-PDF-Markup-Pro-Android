@@ -467,11 +467,12 @@ private fun PdfDoc.appearanceObjects(page: Long, g: PageGeom, m: Markup): List<L
         MarkKind.Stamp -> {
             val font = fontFor(m.fontKey, "std:Helvetica-Bold")
             val pad = max(3.0, r.h * 0.08)
+            val side = max(8.0, r.h * 0.2)   // room between the words and the frame's sides
             objs.add(rectPath(r.inflate(-1.5), min(8.0, r.h * 0.18), c, m.fill, max(1.5, r.h * 0.05)))
             val two = m.subText.isNotEmpty()
             var size = if (two) r.h * 0.5 else r.h * 0.62
             var w = width(m.text, size, font)
-            if (w > r.w - 2 * pad) size *= (r.w - 2 * pad) / w
+            if (w > r.w - 2 * side) size *= (r.w - 2 * side) / w
             w = width(m.text, size, font)
             val baseY = if (two) r.y + pad + size * 0.85 else r.y + (r.h + size * 0.7) / 2
             objs.add(text(m.text, size, font, r.x + (r.w - w) / 2, baseY))
@@ -479,7 +480,7 @@ private fun PdfDoc.appearanceObjects(page: Long, g: PageGeom, m: Markup): List<L
                 val sf = fontFor("", "std:Helvetica")
                 var ss = min(r.h * 0.22, size * 0.5)
                 var sw = width(m.subText, ss, sf)
-                if (sw > r.w - 2 * pad) { ss *= (r.w - 2 * pad) / sw; sw = width(m.subText, ss, sf) }
+                if (sw > r.w - 2 * side) { ss *= (r.w - 2 * side) / sw; sw = width(m.subText, ss, sf) }
                 objs.add(text(m.subText, ss, sf, r.x + (r.w - sw) / 2, r.bottom - pad - ss * 0.2))
             }
         }

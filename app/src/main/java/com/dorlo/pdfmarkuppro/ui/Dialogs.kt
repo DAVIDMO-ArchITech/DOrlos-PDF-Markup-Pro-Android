@@ -91,7 +91,7 @@ fun DocDialogs(c: DocController) {
     val d = c.dialog ?: return
     val close = { c.dialog = null }
     when (d) {
-        is Dialog.AddNote -> TextEntryDialog("Sticky note", "Comment", "", true, close) { c.addNote(d.page, d.x, d.y, it); close() }
+        is Dialog.AddNote -> TextEntryDialog("Add note", "Comment", "", true, close) { c.addNote(d.page, d.x, d.y, it); close() }
         is Dialog.AddTextBox -> {
             var size by remember { mutableDoubleStateOf(if (d.fill) 11.0 else 12.0) }
             var font by remember { mutableStateOf(Fonts.default) }
@@ -143,7 +143,7 @@ fun DocDialogs(c: DocController) {
                         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontFamily = FontFamily((font ?: matched).typeface)))
                         Text("Font in the PDF: ${line.font.ifBlank { "unknown" }}${if (line.first.embedded) " (embedded)" else ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.weight(1f)) { FontPicker(font, { font = it }, allowOriginal = "Keep the PDF's font (or closest: ${matched.label})") }
+                            Box(Modifier.weight(1f)) { FontPicker(font, { font = it }, allowOriginal = "Match the PDF (${matched.label})") }
                             SizeField(size) { size = it }
                         }
                         ColorRow(argb, { argb = it })

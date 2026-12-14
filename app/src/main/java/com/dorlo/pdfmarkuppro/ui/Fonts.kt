@@ -5,7 +5,7 @@ import com.dorlo.pdfmarkuppro.pdf.Annots
 import com.dorlo.pdfmarkuppro.pdf.PdfFontSpec
 import java.io.File
 
-/** A font the user can write with. Standard PDF fonts need nothing embedded; phone fonts are embedded (subset by PDFium). */
+/** A font the user can write with. Standard PDF fonts need nothing embedded; phone fonts are embedded whole (PDFium does not subset them). */
 class FontChoice(val key: String, val label: String, val spec: PdfFontSpec, val typeface: Typeface, val group: String)
 
 object Fonts {

@@ -61,14 +61,8 @@ object Files {
     fun canWrite(context: Context, uri: Uri): Boolean {
         if (uri.scheme == "file") return File(uri.path ?: return false).canWrite()
         if (uri.authority == context.packageName + ".files") return true
-        if (context.checkCallingOrSelfUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
-        if (!android.provider.DocumentsContract.isDocumentUri(context, uri)) return true
-        val flags = runCatching {
-            context.contentResolver.query(uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getInt(0) else 0
-            }
-        }.getOrNull() ?: return true
-        return flags and android.provider.DocumentsContract.Document.FLAG_SUPPORTS_WRITE != 0
+        // a write grant is the best signal there is; if a write still fails, saving falls back to "Save as"
+        return context.checkCallingOrSelfUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
     fun keepAccess(context: Context, uri: Uri) {
