@@ -607,8 +607,10 @@ private fun PdfDoc.redactPage(page: Long, g: PageGeom, rects: List<VRect>, boxAr
         }
         for ((ch, h) in chars) {
             if (h) { flush(); continue }
-            if (runStart < 0) runStart = ch
             val u = Native.FPDFText_GetUnicode(tp, ch)
+            // each kept word goes back at its own position, so spacing set by the PDF (kerning, justification) is kept
+            if (u == ' '.code || u == 0xA0) { flush(); continue }
+            if (runStart < 0) runStart = ch
             run.append(if (u in 1..0xFFFF) u.toChar() else ' ')
         }
         flush()

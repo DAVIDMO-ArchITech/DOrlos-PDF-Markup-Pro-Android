@@ -65,6 +65,9 @@ object Annots {
     var fontResolver: ((String) -> PdfFontSpec?)? = null
     /** Turns (icon font key, character) into a vector outline in em units, y down, plus its box (set by the app). */
     var glyphResolver: ((String, String) -> Pair<List<PathOp>, VRect>?)? = null
+    /** Turns (font key, text) into the text's outline, y down, plus its ink box (set by the app).
+     *  Typed signatures are drawn as these shapes, so no font file has to be embedded. */
+    var textOutlineResolver: ((String, String) -> Pair<List<PathOp>, VRect>?)? = null
 
     internal const val MARK_KEY = "DOrloMarkup"
     internal val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; explicitNulls = false }
@@ -438,6 +441,28 @@ private fun PdfDoc.appearanceObjects(page: Long, g: PageGeom, m: Markup): List<L
     fun fontFor(key: String, fallback: String) = (if (key.isNotEmpty()) Annots.fontResolver?.invoke(key) else null)
         ?: Annots.fontResolver?.invoke(fallback) ?: PdfFontSpec(fallback.removePrefix("std:").let { "std:$it" }, standard = fallback.removePrefix("std:"))
 
+    /** A filled path object: [ops] (y down, inside [box]) scaled to fit and centred in [into]. */
+    fun fillOutline(ops: List<PathOp>, box: VRect, into: VRect, argb: Int, alpha: Int): Long? {
+        val k = min(into.w / box.w, into.h / box.h)
+        val ox = into.x + (into.w - box.w * k) / 2 - box.x * k; val oy = into.y + (into.h - box.h * k) / 2 - box.y * k
+        fun gp(x: Double, y: Double) = p(ox + x * k, oy + y * k)
+        var path = 0L
+        for (op in ops) {
+            val p1 = gp(op.x1, op.y1)
+            if (path == 0L) path = Native.FPDFPageObj_CreateNewPath(p1.first, p1.second)
+            when (op.verb) {
+                PathVerb.Move -> Native.FPDFPath_MoveTo(path, p1.first, p1.second)
+                PathVerb.Line -> Native.FPDFPath_LineTo(path, p1.first, p1.second)
+                PathVerb.Cubic -> { val p2 = gp(op.x2, op.y2); val p3 = gp(op.x3, op.y3); Native.FPDFPath_BezierTo(path, p1.first, p1.second, p2.first, p2.second, p3.first, p3.second) }
+                PathVerb.Close -> Native.FPDFPath_Close(path)
+            }
+        }
+        if (path == 0L) return null
+        Native.FPDFPageObj_SetFillColor(path, argbR(argb), argbG(argb), argbB(argb), alpha)
+        Native.FPDFPath_SetDrawMode(path, 2 /* non-zero winding */, 0)
+        return path
+    }
+
     when (m.kind) {
         MarkKind.Stamp -> {
             val font = fontFor(m.fontKey, "std:Helvetica-Bold")
@@ -468,37 +493,24 @@ private fun PdfDoc.appearanceObjects(page: Long, g: PageGeom, m: Markup): List<L
             }
         }
         MarkKind.Signature -> if (m.image?.bitmap == null) {
-            val font = fontFor(m.fontKey, "std:Times-Italic")
-            var size = r.h * 0.7
-            var w = width(m.text, size, font)
-            if (w > r.w) size *= r.w / w
-            w = width(m.text, size, font)
-            objs.add(text(m.text, size, font, r.x + (r.w - w) / 2, r.y + r.h * 0.72))
+            val outline = Annots.textOutlineResolver?.invoke(m.fontKey, m.text)?.takeIf { !it.second.isEmpty }
+            if (outline != null) {
+                // fit the ink box inside the signature box, keeping its shape
+                val box = outline.second
+                val inner = VRect(r.x + r.w * 0.04, r.y + r.h * 0.1, r.w * 0.92, r.h * 0.8)
+                fillOutline(outline.first, box, inner, c, a)?.let { objs.add(it) }
+            } else {
+                val font = fontFor(m.fontKey, "std:Times-Italic")
+                var size = r.h * 0.7
+                var w = width(m.text, size, font)
+                if (w > r.w) size *= r.w / w
+                w = width(m.text, size, font)
+                objs.add(text(m.text, size, font, r.x + (r.w - w) / 2, r.y + r.h * 0.72))
+            }
         } else objs.add(imageObject(page, g, r, m.image!!))
         MarkKind.Icon -> {
             val glyph = Annots.glyphResolver?.invoke(m.fontKey, m.text)
-            if (glyph != null && !glyph.second.isEmpty) {
-                val box = glyph.second
-                val s = min(r.w / box.w, r.h / box.h)
-                val ox = r.x + (r.w - box.w * s) / 2 - box.x * s; val oy = r.y + (r.h - box.h * s) / 2 - box.y * s
-                fun gp(x: Double, y: Double) = p(ox + x * s, oy + y * s)
-                var path = 0L
-                for (op in glyph.first) {
-                    val p1 = gp(op.x1, op.y1)
-                    if (path == 0L) path = Native.FPDFPageObj_CreateNewPath(p1.first, p1.second)
-                    when (op.verb) {
-                        PathVerb.Move -> Native.FPDFPath_MoveTo(path, p1.first, p1.second)
-                        PathVerb.Line -> Native.FPDFPath_LineTo(path, p1.first, p1.second)
-                        PathVerb.Cubic -> { val p2 = gp(op.x2, op.y2); val p3 = gp(op.x3, op.y3); Native.FPDFPath_BezierTo(path, p1.first, p1.second, p2.first, p2.second, p3.first, p3.second) }
-                        PathVerb.Close -> Native.FPDFPath_Close(path)
-                    }
-                }
-                if (path != 0L) {
-                    Native.FPDFPageObj_SetFillColor(path, argbR(c), argbG(c), argbB(c), a)
-                    Native.FPDFPath_SetDrawMode(path, 2 /* non-zero winding */, 0)
-                    objs.add(path)
-                }
-            }
+            if (glyph != null && !glyph.second.isEmpty) fillOutline(glyph.first, glyph.second, r, c, a)?.let { objs.add(it) }
         }
         MarkKind.Picture -> m.image?.takeIf { it.bitmap != null || it.jpeg != null }?.let { objs.add(imageObject(page, g, r, it)) }
         else -> {}
